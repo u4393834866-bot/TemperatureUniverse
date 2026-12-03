@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Temperature Universe — многомерная симуляция</title>
+<style>
+:root{color-scheme:dark;--bg:#080d18;--panel:#111a2b;--line:#263550;--txt:#e8f0ff;--muted:#91a2bd;--cyan:#5be3ff;--gold:#ffcb6b}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#1b3152 0,#080d18 55%);color:var(--txt);font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}
+header{padding:18px 22px 12px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-size:21px;margin:0;letter-spacing:.3px}header p{margin:3px 0 0;color:var(--muted);font-size:12px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:14px;padding:14px;max-width:1600px;margin:auto}
+.stage{min-width:0}.canvas-wrap{position:relative;background:#050914;border:1px solid var(--line);border-radius:13px;overflow:hidden;min-height:440px}
+canvas{display:block;width:100%;height:min(67vh,700px);min-height:440px;touch-action:none}
+.hud{position:absolute;left:13px;top:11px;display:flex;gap:7px;flex-wrap:wrap;pointer-events:none}
+.pill{background:#101b2cdd;border:1px solid #2c405e;border-radius:20px;padding:5px 9px;color:#cfe4ff;font-size:11px}
+.overlay{position:absolute;right:12px;bottom:10px;color:#7f91ae;font-size:11px;pointer-events:none}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin:11px 0}
+button,select,input{font:inherit}button{background:#18263c;color:var(--txt);border:1px solid #344966;border-radius:8px;padding:8px 12px;cursor:pointer}button:hover{border-color:var(--cyan);background:#20334f}button.primary{background:#07506a;border-color:#1b9abb}button:active{transform:translateY(1px)}
+.panel{background:linear-gradient(180deg,#121d30,#0e1727);border:1px solid var(--line);border-radius:12px;padding:13px;margin-bottom:12px}
+.panel h2{font-size:13px;text-transform:uppercase;letter-spacing:.9px;color:#a9c5e8;margin:0 0 11px}
+.control{margin:10px 0}.control label{display:flex;justify-content:space-between;gap:8px;color:#c8d6eb;font-size:12px;margin-bottom:5px}.val{color:var(--cyan);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:#45cbe9}select{width:100%;background:#0b1423;color:var(--txt);border:1px solid #344966;border-radius:7px;padding:7px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:9px}.note{font-size:11px;color:var(--muted);line-height:1.5}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}.stat{background:#101a2b;border:1px solid #263650;border-radius:9px;padding:8px}.stat b{display:block;font-size:17px;color:#e5f6ff;font-variant-numeric:tabular-nums}.stat span{font-size:10px;color:var(--muted)}
+.legend{display:flex;flex-wrap:wrap;gap:10px;color:var(--muted);font-size:11px;margin:8px 2px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
+footer{max-width:1600px;margin:0 auto;padding:0 16px 20px;color:#8192ad;font-size:11px}
+@media(max-width:900px){.layout{grid-template-columns:1fr}.side{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}.panel{margin:0}canvas{height:58vh;min-height:360px}.stats{grid-template-columns:repeat(2,1fr)}}
+</style></head>
+<body>
+<header><div><h1>✦ TEMPERATURE UNIVERSE</h1><p>Экспериментальная модель частиц, пространства и температурных степеней свободы</p></div><div class="pill">Локальная физическая модель · без внешних библиотек</div></header>
+<div class="layout"><main class="stage">
+<div class="canvas-wrap"><canvas id="world"></canvas><div class="hud"><span class="pill" id="spaceTag">Пространство: 2D</span><span class="pill" id="tempTag">Температура: 1D</span><span class="pill" id="runTag">● ПАУЗА</span></div><div class="overlay">Перетаскивай мышью для вращения 3D · клик — добавить частицу</div></div>
+<div class="actions"><button class="primary" id="play">▶ Запустить</button><button id="step">Один шаг</button><button id="reset">↻ Пересоздать</button><button id="scatter">＋ Добавить 20</button><button id="clear">Очистить</button></div>
+<div class="stats">
+<div class="stat"><b id="count">0</b><span>частиц</span></div><div class="stat"><b id="kin">0.00</b><span>кинетическая энергия</span></div><div class="stat"><b id="t1">0.00</b><span>температура T₁*</span></div><div class="stat"><b id="t2">—</b><span>температура T₂*</span></div>
+</div>
+<div class="legend"><span><i class="dot" style="background:#55baff"></i>электроны</span><span><i class="dot" style="background:#ff796f"></i>позитроны</span><span><i class="dot" style="background:#ffcb6b"></i>протоны</span><span><i class="dot" style="background:#b4c3d6"></i>нейтроны</span><span><i class="dot" style="background:#e8f6ff"></i>фотоны (условно)</span></div>
+</main>
+<aside class="side">
+<section class="panel"><h2>Пространство и температура</h2>
+<div class="row2"><div class="control"><label>Пространство</label><select id="space"><option value="2">2D</option><option value="3">3D</option></select></div><div class="control"><label>Температурные степени</label><select id="tdim"><option value="1">1D</option><option value="2">2D</option></select></div></div>
+<p class="note">2D/3D пространства меняют число координат движения. T₂ добавляет каждой частице внутреннюю координату q и импульс pᵩ: они участвуют в энергии и изменяют силу взаимодействия между частицами.</p></section>
+<section class="panel"><h2>Состав и начальные условия</h2>
+<div class="control"><label>Набор частиц</label><select id="preset"><option value="mix">Смесь: e⁻, e⁺, p⁺, n</option><option value="plasma">Плазма: электроны + протоны</option><option value="electrons">Электронный газ</option><option value="neutral">Нейтральный газ</option><option value="photons">Фотонный газ (условная модель)</option></select></div>
+<div class="control"><label>Количество частиц <span class="val" id="nVal">90</span></label><input id="n" type="range" min="10" max="220" value="90" step="10"></div>
+<div class="control"><label>Начальная T₁ <span class="val" id="tempVal">0.80</span></label><input id="temp" type="range" min="0.05" max="4" value=".8" step=".05"></div>
+<div class="control"><label>Начальная T₂ <span class="val" id="temp2Val">0.80</span></label><input id="temp2" type="range" min="0.05" max="4" value=".8" step=".05"></div>
+</section>
+<section class="panel"><h2>Взаимодействия</h2>
+<div class="control"><label>Электрическая связь kₑ <span class="val" id="keVal">1.00</span></label><input id="ke" type="range" min="0" max="3" value="1" step=".05"></div>
+<div class="control"><label>Короткодействующее притяжение <span class="val" id="nucVal">0.35</span></label><input id="nuc" type="range" min="0" max="2" value=".35" step=".05"></div>
+<div class="control"><label>Гравитация (масштабная) <span class="val" id="gravVal">0.00</span></label><input id="grav" type="range" min="0" max=".3" value="0" step=".005"></div>
+<div class="control"><label>Связь T₂ с взаимодействиями λ <span class="val" id="lambdaVal">0.70</span></label><input id="lambda" type="range" min="0" max="3" value=".7" step=".05"></div>
+<div class="control"><label>Жёсткость внутренней моды κ <span class="val" id="kapVal">0.60</span></label><input id="kap" type="range" min=".05" max="3" value=".6" step=".05"></div>
+<div class="control"><label>Обмен внутренней энергией <span class="val" id="exVal">0.15</span></label><input id="exchange" type="range" min="0" max="1" value=".15" step=".01"></div>
+<div class="control"><label>Скорость симуляции <span class="val" id="speedVal">1.0×</span></label><input id="speed" type="range" min=".1" max="2" value="1" step=".1"></div>
+</section>
+<section class="panel"><h2>О модели</h2><p class="note">Силы считаются попарно из потенциалов, движение интегрируется по F = ma. Используются кулоновский потенциал, сглаженная короткодействующая Yukawa-подобная связь и ньютоновская форма гравитации. Единицы нормированы, поэтому это не точная шкала реального атома.</p><p class="note">T₁* и T₂* — оценки кинетической температуры по средним квадратам импульсов. Вторая степень свободы — авторская гипотеза для эксперимента, а не признанный физический закон. Это классическая модель, не квантовая теория поля.</p></section>
+</aside></div>
+<footer>Важно: частицы Стандартной модели не все являются стабильными классическими шариками. Здесь отображён ограниченный набор эффективных взаимодействий; кварки, глюоны, W/Z и бозон Хиггса не симулируются как полноценная квантовая теория.</footer>
+<script>
+(()=>{
+const canvas=document.getElementById('world'),ctx=canvas.getContext('2d');
+const $=id=>document.getElementById(id);
+const cfg={space:2,tdim:1,ke:1,nuc:.35,grav:0,lambda:.7,kap:.6,exchange:.15,speed:1};
+const types={e:{name:'e⁻',m:1,q:-1,c:'#55baff'},p:{name:'p⁺',m:1836,q:1,c:'#ffcb6b'},n:{name:'n',m:1839,q:0,c:'#b4c3d6'},a:{name:'e⁺',m:1,q:1,c:'#ff796f'},g:{name:'γ',m:.15,q:0,c:'#e8f6ff'}};
+let particles=[],running=false,last=0,acc=0,angle=.45,tilt=.25,drag=null,energy0=0;
+const rand=(a,b)=>a+Math.random()*(b-a);
+function dims(){return cfg.space}
+function randn(){let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}
+function resize(){const r=canvas.getBoundingClientRect(),d=devicePixelRatio||1;canvas.width=Math.round(r.width*d);canvas.height=Math.round(r.height*d);ctx.setTransform(d,0,0,d,0,0);draw()}
+new ResizeObserver(resize).observe(canvas);
+function add(type,x,y,z){const t=types[type],d=dims(),p={type,m:t.m,q:t.q,pos:[x??rand(-8,8),y??rand(-5,5),d===3?(z??rand(-5,5)):0],v:[randn(),randn(),d===3?randn():0],q2:rand(-1,1),pq:randn()*Math.sqrt(+$('temp2').value),r:type==='g'?1.5:2.6};const s=Math.sqrt(+$('temp').value/Math.max(.5,t.m));p.v=p.v.map((v,i)=>v*s);particles.push(p)}
+function init(){particles=[];const n=+$('n').value,p=$('preset').value;for(let i=0;i<n;i++){let t;if(p==='plasma')t=i%2?'p':'e';else if(p==='electrons')t='e';else if(p==='neutral')t='n';else if(p==='photons')t='g';else t=['e','p','n','a'][i%4];add(t)}running=false;updateButtons();stats();draw()}
+function forceCalc(){const d=dims(),forces=particles.map(()=>[0,0,0]),fq=particles.map(()=>0),eps=.42;
+for(let i=0;i<particles.length;i++)for(let j=i+1;j<particles.length;j++){const a=particles[i],b=particles[j];let r2=0,dr=[0,0,0];for(let k=0;k<d;k++){dr[k]=a.pos[k]-b.pos[k];r2+=dr[k]*dr[k]}const r=Math.sqrt(r2+eps*eps),dq=a.q2-b.q2,mod=cfg.tdim===2?Math.exp(-cfg.lambda*dq*dq):1;
+const coul=cfg.ke*a.q*b.q*mod/(r*r*r);
+const yA=cfg.nuc*Math.exp(-r/2.2)*mod;const yF=yA*(1/r+1/(r*r))*1.15;
+const grav=cfg.grav*a.m*b.m/(r*r*r);
+const f=(coul-yF-grav);
+for(let k=0;k<d;k++){const v=f*dr[k];forces[i][k]+=v;forces[j][k]-=v}
+if(cfg.tdim===2){const deriv=cfg.lambda>0?(-2*cfg.lambda*dq*mod):0;const pairU=cfg.ke*a.q*b.q/r;const qforce=-pairU*deriv;fq[i]+=qforce;fq[j]-=qforce}
+}
+return {forces,fq}}
+function step(dt){const d=dims(),{forces,fq}=forceCalc();for(let i=0;i<particles.length;i++){const p=particles[i];for(let k=0;k<d;k++){p.v[k]+=(forces[i][k]/Math.max(.1,p.m))*dt;p.pos[k]+=p.v[k]*dt}
+if(d===2){p.pos[2]=0;p.v[2]=0}
+if(cfg.tdim===2){const fQ=fq[i]-cfg.kap*p.q2;p.pq+=fQ*dt;p.q2+=p.pq*dt;const damp=Math.max(0,1-.0015*dt*60);p.pq*=damp}else{p.q2=0;p.pq=0}
+for(let k=0;k<d;k++){if(p.pos[k]>12){p.pos[k]=12;p.v[k]*=-.75}if(p.pos[k]<-12){p.pos[k]=-12;p.v[k]*=-.75}}
+if(cfg.tdim===2){if(p.q2>4){p.q2=4;p.pq*=-.7}if(p.q2< -4){p.q2=-4;p.pq*=-.7}}
+}
+if(cfg.tdim===2&&cfg.exchange>0){const mean=particles.reduce((s,p)=>s+p.pq,0)/Math.max(1,particles.length),a=Math.min(.08,cfg.exchange*dt);for(const p of particles)p.pq+=(mean-p.pq)*a}
+}
+function project(p,w,h){const ca=Math.cos(angle),sa=Math.sin(angle),ct=Math.cos(tilt),st=Math.sin(tilt);let x=p.pos[0],y=p.pos[1],z=cfg.space===3?p.pos[2]:0;let xr=x*ca-z*sa,zr=x*sa+z*ca,yr=y*ct-zr*st;let depth=cfg.space===3?(y*st+zr*ct):0;const scale=Math.min(w,h)*.034,fac=cfg.space===3?14/(14+depth):1;return {x:w/2+xr*scale*fac,y:h/2-yr*scale*fac,fac,depth}}
+function draw(){const w=canvas.clientWidth,h=canvas.clientHeight;ctx.clearRect(0,0,w,h);ctx.fillStyle='#050914';ctx.fillRect(0,0,w,h);
+ctx.strokeStyle='#13233b';ctx.lineWidth=1;for(let i=-10;i<=10;i+=2){const s=Math.min(w,h)*.034;ctx.beginPath();ctx.moveTo(w/2+i*s,h/2-10*s);ctx.lineTo(w/2+i*s,h/2+10*s);ctx.stroke();ctx.beginPath();ctx.moveTo(w/2-10*s,h/2+i*s);ctx.lineTo(w/2+10*s,h/2+i*s);ctx.stroke()}
+if(cfg.space===3){ctx.strokeStyle='#28425d';ctx.beginPath();ctx.moveTo(w/2-12,h/2);ctx.lineTo(w/2+12,h/2);ctx.moveTo(w/2,h/2-12);ctx.lineTo(w/2,h/2+12);ctx.stroke()}
+const ordered=particles.map(p=>({p,s:project(p,w,h)})).sort((a,b)=>a.s.depth-b.s.depth);
+for(const {p,s} of ordered){const t=types[p.type],r=p.r*s.fac*(cfg.space===3?1:1);ctx.globalAlpha=.22;ctx.fillStyle=t.c;ctx.beginPath();ctx.arc(s.x,s.y,r*3.4,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;const grad=ctx.createRadialGradient(s.x-r*.3,s.y-r*.35,.2,s.x,s.y,r);grad.addColorStop(0,'#ffffff');grad.addColorStop(.28,t.c);grad.addColorStop(1,'#17243a');ctx.fillStyle=grad;ctx.beginPath();ctx.arc(s.x,s.y,r,0,Math.PI*2);ctx.fill();if(cfg.tdim===2){ctx.strokeStyle='rgba(120,235,255,'+Math.min(.8,.15+Math.abs(p.q2)*.14)+')';ctx.lineWidth=1.2;ctx.beginPath();ctx.arc(s.x,s.y,r+2+Math.abs(p.q2)*1.5,0,Math.PI*2);ctx.stroke()}}
+ctx.globalAlpha=1}
+function stats(){let kin=0,kinQ=0,d=dims();for(const p of particles){for(let k=0;k<d;k++)kin+=.5*p.m*p.v[k]*p.v[k];kinQ+=.5*p.pq*p.pq}const dof=Math.max(1,particles.length*d);$('count').textContent=particles.length;$('kin').textContent=kin.toFixed(2);$('t1').textContent=(2*kin/dof).toFixed(2);$('t2').textContent=cfg.tdim===2?(2*kinQ/Math.max(1,particles.length)).toFixed(2):'—';$('spaceTag').textContent='Пространство: '+cfg.space+'D';$('tempTag').textContent='Температура: '+cfg.tdim+'D'}
+function updateButtons(){$('play').textContent=running?'Ⅱ Пауза':'▶ Запустить';$('runTag').textContent=running?'● РАБОТАЕТ':'● ПАУЗА'}
+function frame(t){if(!last)last=t;const elapsed=Math.min(.05,(t-last)/1000);last=t;if(running){acc+=elapsed*cfg.speed;let n=0;while(acc>0&&n<8){step(.008);acc-=.008;n++}stats();draw()}requestAnimationFrame(frame)}
+$('play').onclick=()=>{running=!running;updateButtons()};$('step').onclick=()=>{step(.008);stats();draw()};$('reset').onclick=init;$('clear').onclick=()=>{particles=[];running=false;updateButtons();stats();draw()};$('scatter').onclick=()=>{for(let i=0;i<20;i++)add(['e','p','n','a'][i%4]);stats();draw()};
+$('space').onchange=e=>{cfg.space=+e.target.value;for(const p of particles){if(cfg.space===2){p.pos[2]=0;p.v[2]=0}else if(Math.abs(p.pos[2])<.01)p.pos[2]=rand(-4,4)}stats();draw()};
+$('tdim').onchange=e=>{cfg.tdim=+e.target.value;if(cfg.tdim===1)for(const p of particles){p.q2=0;p.pq=0}else for(const p of particles)p.pq=randn()*Math.sqrt(+$('temp2').value);stats();draw()};
+const bindings={n:'nVal',temp:'tempVal',temp2:'temp2Val',ke:'keVal',nuc:'nucVal',grav:'gravVal',lambda:'lambdaVal',kap:'kapVal',exchange:'exVal',speed:'speedVal'};
+for(const [id,out] of Object.entries(bindings))$(id).oninput=e=>{const v=+e.target.value;$(out).textContent=(id==='speed'?v.toFixed(1)+'×':v.toFixed(2));if(id in cfg)cfg[id]=v;if(id==='temp'||id==='temp2'||id==='n'){}draw();stats()};
+$('n').onchange=()=>init();$('preset').onchange=()=>init();
+canvas.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,moved:false};canvas.setPointerCapture(e.pointerId)});
+canvas.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>2)drag.moved=true;if(cfg.space===3){angle+=dx*.008;tilt=Math.max(-1.3,Math.min(1.3,tilt+dy*.008))}drag.x=e.clientX;drag.y=e.clientY;if(drag.moved)draw()});
+canvas.addEventListener('pointerup',e=>{if(drag&&!drag.moved){const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left-r.width/2)/(Math.min(r.width,r.height)*.034),y=-(e.clientY-r.top-r.height/2)/(Math.min(r.width,r.height)*.034);add('e',x,y,rand(-3,3));stats();draw()}drag=null});
+for(const id of ['ke','nuc','grav','lambda','kap','exchange','speed'])cfg[id]=+$(id).value;
+resize();init();requestAnimationFrame(frame);
+})();
+</script></body></html>
